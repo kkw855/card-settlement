@@ -100,4 +100,23 @@ class PaymentMapperTest extends IntegrationTest {
     assertThat(first).matches("P\\d{8}\\d{11}").hasSize(20);
     assertThat(second).isNotEqualTo(first);
   }
+
+  @Test
+  @DisplayName("Y6 취소는 APPROVED일 때만 바뀐다. 결과 코드와 승인번호는 승인 때 값 그대로다 (I3)")
+  void cancelOnlyFromApproved() {
+    String txnId = txnIdGenerator.next();
+    paymentMapper.insert(TestData.requested(txnId, merchantId, "key-1"));
+    long paymentId = paymentMapper.findByTxnId(txnId).orElseThrow().paymentId();
+
+    assertThat(paymentMapper.cancel(paymentId)).isZero(); // 아직 REQUESTED
+    paymentMapper.approve(txnId, "30000001", TestData.NOW.plusSeconds(1), "0000");
+    assertThat(paymentMapper.cancel(paymentId)).isEqualTo(1);
+    assertThat(paymentMapper.cancel(paymentId)).isZero(); // 이미 CANCELLED
+
+    Payment cancelled = paymentMapper.findByTxnId(txnId).orElseThrow();
+    assertThat(cancelled.status()).isEqualTo(PaymentStatus.CANCELLED);
+    assertThat(cancelled.resultCode()).isEqualTo("0000");
+    assertThat(cancelled.approvalNo()).isEqualTo("30000001");
+    assertThat(cancelled.version()).isEqualTo(2); // 승인 1번, 취소 1번
+  }
 }

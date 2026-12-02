@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.kkw855.settlement.core.payment.PaymentCancelMapper">
+
+  <sql id="columns">
+    cancel_id, payment_id, cancel_txn_id, amount, status, result_code, approval_no, cancelled_at
+  </sql>
+
+  <!-- 결과 컬럼(result_code, approval_no, cancelled_at)은 아직 없으므로 넣지 않는다 -->
+  <insert id="insert">
+    INSERT INTO payment_cancel (payment_id, cancel_txn_id, amount, status)
+    VALUES (#{paymentId}, #{cancelTxnId}, #{amount}, #{status})
+  </insert>
+
+  <select id="findByCancelTxnId" resultType="io.github.kkw855.settlement.core.payment.PaymentCancel">
+    SELECT <include refid="columns"/>
+    FROM payment_cancel
+    WHERE cancel_txn_id = #{cancelTxnId}
+  </select>
+
+  <!-- cancel_id는 IDENTITY(내부 시퀀스)라 나중에 넣은 행일수록 크다. DB 인스턴스가 하나일 때 이야기다.
+       RAC처럼 인스턴스가 여럿이면 인스턴스마다 번호를 따로 캐시해서 순서가 섞일 수 있다 -->
+  <select id="findLatestByPaymentId" resultType="io.github.kkw855.settlement.core.payment.PaymentCancel">
+    SELECT <include refid="columns"/>
+    FROM payment_cancel
+    WHERE payment_id = #{paymentId}
+    ORDER BY cancel_id DESC
+    FETCH FIRST 1 ROW ONLY
+  </select>
+
+  <!-- 2002(이미 취소됨)면 approval_no는 null이다. cancelled_at은 0410의 승인일시다 (docs/04-batch.md 2장) -->
+  <update id="cancel">
+    UPDATE payment_cancel
+    SET status = 'CANCELLED',
+        result_code = #{resultCode},
+        approval_no = #{approvalNo},
+        cancelled_at = #{cancelledAt}
+    WHERE cancel_txn_id = #{cancelTxnId} AND status = 'REQUESTED'
+  </update>
+
+  <update id="changeStatus">
+    UPDATE payment_cancel
+    SET status = #{next},
+        result_code = #{resultCode}
+    WHERE cancel_txn_id = #{cancelTxnId} AND status = #{expected}
+  </update>
+
+</mapper>

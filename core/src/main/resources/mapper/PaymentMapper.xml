@@ -52,4 +52,11 @@
     WHERE txn_id = #{txnId} AND status = #{expected}
   </update>
 
+  <update id="cancel">
+    UPDATE payment
+    SET status = 'CANCELLED',
+        version = version + 1
+    WHERE payment_id = #{paymentId} AND status = 'APPROVED'
+  </update>
+
 </mapper>
