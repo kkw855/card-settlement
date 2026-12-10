@@ -62,6 +62,12 @@ class BeanConfig {
   }
 
   @Bean
+  CancelGateway cancelGateway(CardCompanyClient cardCompanyClient, MessageLogger messageLogger,
+                              Clock clock) {
+    return new CancelGateway(cardCompanyClient, messageLogger, clock);
+  }
+
+  @Bean
   NetCancelGateway netCancelGateway(CardCompanyClient cardCompanyClient, MessageLogger messageLogger,
                                     Clock clock) {
     return new NetCancelGateway(cardCompanyClient, messageLogger, clock);

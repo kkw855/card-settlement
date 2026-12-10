@@ -86,7 +86,7 @@ public class ApprovalService {
     // 3. 결과 반영
     int updated = switch (result) {
       case Result.Approved(String approvalNo, LocalDateTime approvedAt) ->
-        paymentMapper.approve(txnId, approvalNo, approvedAt, ResultCodes.APPROVED);
+        paymentMapper.approve(txnId, approvalNo, approvedAt, ResultCodes.OK);
       case Result.Declined(String responseCode) -> paymentMapper.changeStatus(txnId, PaymentStatus.REQUESTED,
         PaymentStatus.DECLINED, responseCode);
       case Result.NotSent() -> paymentMapper.changeStatus(txnId, PaymentStatus.REQUESTED,
