@@ -34,6 +34,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -234,13 +235,16 @@ class CancelServiceTest extends IntegrationTest {
 
   @ParameterizedTest(name = "결제가 {0}")
   @EnumSource(names = {"APPROVED", "CANCELLED"}, mode = EXCLUDE)
-  @DisplayName("U10 승인된 결제가 아니면 NOT_CANCELLABLE. 취소를 저장하지도 보내지도 않는다")
+  @DisplayName("U10 승인된 결제가 아니면 NOT_CANCELLABLE과 현재 상태(currentStatus). 취소를 저장하지도 보내지도 않는다")
   void rejectsPaymentNotApproved(PaymentStatus status) {
     Payment payment = paymentIn(status);
 
     assertThatThrownBy(() -> cancel(payment))
       .isInstanceOfSatisfying(ApiException.class,
-        e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_CANCELLABLE));
+        e -> {
+          assertThat(e.code()).isEqualTo(ErrorCode.NOT_CANCELLABLE);
+          assertThat(e.properties()).isEqualTo(Map.of("currentStatus", status)); // 응답의 currentStatus가 된다
+        });
     assertThat(paymentCancelMapper.findLatestByPaymentId(payment.paymentId())).isEmpty();
     verify(cardCompanyClient, never()).send(any());
   }
@@ -393,7 +397,9 @@ class CancelServiceTest extends IntegrationTest {
     return merchantMapper.findByMerchantNo(merchantNo).orElseThrow();
   }
 
-  /** 승인번호 30000001, 승인일시 2026-10-08 10:30:01로 승인된 결제 */
+  /**
+   * 승인번호 30000001, 승인일시 2026-10-08 10:30:01로 승인된 결제
+   */
   private Payment approvedPayment(Merchant owner) {
     Payment payment = paymentIn(owner, PaymentStatus.REQUESTED);
     paymentMapper.approve(payment.txnId(), "30000001", PAYMENT_APPROVED_AT, "0000");
@@ -417,7 +423,9 @@ class CancelServiceTest extends IntegrationTest {
     return paymentMapper.findByTxnId(txnId).orElseThrow();
   }
 
-  /** 커넥션 풀에서 새 연결을 따로 받아 조회한다. 서비스가 쓰는 연결과 다른 세션이다. */
+  /**
+   * 커넥션 풀에서 새 연결을 따로 받아 조회한다. 서비스가 쓰는 연결과 다른 세션이다.
+   */
   private String cancelStatusFromNewConnection(String cancelTxnId) throws SQLException {
     try (Connection connection = dataSource.getConnection();
          PreparedStatement statement = connection.prepareStatement(
@@ -429,7 +437,9 @@ class CancelServiceTest extends IntegrationTest {
     }
   }
 
-  /** 0400에는 받은 취소 번호를 그대로 돌려주는 0410으로 답한다. */
+  /**
+   * 0400에는 받은 취소 번호를 그대로 돌려주는 0410으로 답한다.
+   */
   private void respondWith(String responseCode, String approvalNo) {
     cardCompanyAnswers(request ->
       new Outcome.Received(cancelResponse(cancelTxnIdOf(request), responseCode, approvalNo))
@@ -475,7 +485,9 @@ class CancelServiceTest extends IntegrationTest {
     return CANCEL_REQUEST.reader(request).getText(TXN_ID);
   }
 
-  /** 전문은 모두 길이가 같고 공통부가 같아서, 어느 레이아웃으로 읽어도 전문구분코드는 같은 자리에 있다 */
+  /**
+   * 전문은 모두 길이가 같고 공통부가 같아서, 어느 레이아웃으로 읽어도 전문구분코드는 같은 자리에 있다
+   */
   private static String msgTypeOf(byte[] message) {
     return CANCEL_REQUEST.reader(message).getDigits(MSG_TYPE);
   }

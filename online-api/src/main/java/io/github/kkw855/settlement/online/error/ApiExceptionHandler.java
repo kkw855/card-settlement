@@ -39,7 +39,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     if (e.code() == ErrorCode.PAYMENT_IN_PROGRESS) {
       response.header(HttpHeaders.RETRY_AFTER, "5"); // 처음 요청이 끝날 때쯤 다시 오라는 안내 (docs/03-api.md 3장)
     }
-    return response.body(problem(e.code(), e.getMessage()));
+
+    ProblemDetail problem = problem(e.code(), e.getMessage());
+    e.properties().forEach(problem::setProperty); // NOT_CANCELLABLE의 currentStatus 같은 확장 필드
+
+    return response.body(problem);
   }
 
   /**

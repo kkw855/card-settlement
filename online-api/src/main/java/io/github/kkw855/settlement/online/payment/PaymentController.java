@@ -1,5 +1,6 @@
 package io.github.kkw855.settlement.online.payment;
 
+import io.github.kkw855.settlement.core.payment.Payment;
 import io.github.kkw855.settlement.online.error.ApiException;
 import io.github.kkw855.settlement.online.error.ErrorCode;
 import jakarta.validation.Valid;
@@ -13,7 +14,7 @@ import java.net.URI;
 import java.util.regex.Pattern;
 
 /**
- * 승인·조회 API (docs/03-api.md, docs/api/openapi.yaml).
+ * 승인·조회·취소 API (docs/03-api.md, docs/api/openapi.yaml).
  *
  * <p>{@link Merchant}는 {@link MerchantAuthInterceptor}가 X-Api-Key로 찾아 둔 가맹점이다.
  * 이 메서드가 불릴 때는 인증이 이미 끝나 있다.
@@ -26,10 +27,13 @@ class PaymentController {
   private static final Pattern IDEMPOTENCY_KEY_FORMAT = Pattern.compile("[\\x21-\\x7E]{1,64}");
 
   private final ApprovalService approvalService;
+  private final CancelService cancelService;
   private final PaymentQueryService paymentQueryService;
 
-  PaymentController(ApprovalService approvalService, PaymentQueryService paymentQueryService) {
+  PaymentController(ApprovalService approvalService, CancelService cancelService,
+                    PaymentQueryService paymentQueryService) {
     this.approvalService = approvalService;
+    this.cancelService = cancelService;
     this.paymentQueryService = paymentQueryService;
   }
 
@@ -58,7 +62,23 @@ class PaymentController {
     @RequestAttribute(MerchantAuthInterceptor.MERCHANT) Merchant merchant,
     @PathVariable String txnId
   ) {
-    return PaymentResponse.from(paymentQueryService.get(merchant, txnId));
+    Payment payment = paymentQueryService.get(merchant, txnId);
+    return PaymentResponse.from(payment,
+      paymentQueryService.latestCancel(payment).orElse(null));
+  }
+
+  /**
+   * 카드사까지 간 취소도, 이미 취소된 결제의 재현도 200이다. 성공 여부는 본문의 status로 판단한다 (docs/03-api.md 5장).
+   * Idempotency-Key는 받지 않는다. txnId가 그 역할을 한다.
+   */
+  @PostMapping("/{txnId}/cancel")
+  PaymentResponse cancel(
+    @RequestAttribute(MerchantAuthInterceptor.MERCHANT) Merchant merchant,
+    @PathVariable String txnId,
+    @Valid @RequestBody CancelPaymentRequest request
+  ) {
+    CancelOutcome outcome = cancelService.cancel(merchant, txnId, request.amount());
+    return PaymentResponse.from(outcome.payment(), outcome.cancel());
   }
 
   /** 헤더가 없으면 400 IDEMPOTENCY_KEY_REQUIRED, 형식이 틀리면 400 VALIDATION_FAILED */

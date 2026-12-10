@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 /**
  * 전체 취소 (docs/03-api.md 5장).
@@ -63,7 +64,11 @@ public class CancelService {
       throw new ApiException(ErrorCode.CANCEL_AMOUNT_MISMATCH, "취소 금액이 결제 금액과 다르다 (전체 취소만 가능)");
     }
     if (payment.status() != PaymentStatus.APPROVED && payment.status() != PaymentStatus.CANCELLED) {
-      throw new ApiException(ErrorCode.NOT_CANCELLABLE, "승인된 결제만 취소할 수 있다. 현재 상태: " + payment.status());
+      throw new ApiException(
+        ErrorCode.NOT_CANCELLABLE,
+        "승인된 결제만 취소할 수 있다. 현재 상태: " + payment.status(),
+        Map.of("currentStatus", payment.status()) // 가맹점이 상태로 분기할 수 있게 응답에 담는다 (docs/api/openapi.yaml)
+      );
     }
 
     // 1. 먼저 저장한다. 이미 취소된 결제도 여기서 유니크 인덱스에 걸린다 (CANCELLED 취소가 있으므로).

@@ -6,6 +6,7 @@ import io.github.kkw855.settlement.core.merchant.MerchantMapper;
 import io.github.kkw855.settlement.core.merchant.MerchantStatus;
 import io.github.kkw855.settlement.core.payment.Payment;
 import io.github.kkw855.settlement.core.payment.PaymentMapper;
+import io.github.kkw855.settlement.core.payment.PaymentStatus;
 import io.github.kkw855.settlement.core.payment.TxnIdGenerator;
 import io.github.kkw855.settlement.online.IntegrationTest;
 import io.github.kkw855.settlement.online.card.CardCompanyClient;
@@ -37,8 +38,8 @@ import static org.mockito.Mockito.*;
 /**
  * HTTP 계약을 확인한다 (docs/api/openapi.yaml). 상태 코드, 헤더, 오류의 {@code code}, 카드번호가 새지 않는지.
  *
- * <p>업무 규칙의 세부(멱등 분기, 결과 반영)는 {@link ApprovalServiceTest}가 본다. 여기서는 그 결과가
- * HTTP로 어떻게 나가는지만 본다.
+ * <p>업무 규칙의 세부(멱등 분기, 결과 반영)는 {@link ApprovalServiceTest}와 {@link CancelServiceTest}가 본다.
+ * 여기서는 그 결과가 HTTP로 어떻게 나가는지만 본다.
  */
 @AutoConfigureMockMvc
 class PaymentControllerTest extends IntegrationTest {
@@ -308,6 +309,117 @@ class PaymentControllerTest extends IntegrationTest {
     assertThat(output).contains("처리하지 못한 예외"); // 원인은 로그에 남는다
   }
 
+  @Test
+  @DisplayName("C15 취소: 200, 결제와 이번 취소가 함께 나간다. 같은 요청을 다시 보내면 카드사에 보내지 않고 같은 본문으로 200")
+  void cancels() {
+    String txnId = insertApprovedPayment();
+    cancelResponseWith("0000", "30000002");
+
+    MvcTestResult first = cancel(txnId, 10_000);
+    MvcTestResult second = cancel(txnId, 10_000);
+
+    assertThat(first).hasStatus(HttpStatus.OK)
+      .bodyJson()
+      .hasPathSatisfying("$.status", value ->
+        assertThat(value).isEqualTo("CANCELLED"))
+      .hasPathSatisfying("$.result.code", value ->
+        assertThat(value).isEqualTo("0000")) // 결제의 결과는 승인 결과 그대로다
+      .hasPathSatisfying("$.cancel.cancelTxnId", value ->
+        assertThat(value).asString().matches("P\\d{19}").isNotEqualTo(txnId))
+      .hasPathSatisfying("$.cancel.status", value ->
+        assertThat(value).isEqualTo("CANCELLED"))
+      .hasPathSatisfying("$.cancel.amount", value ->
+        assertThat(value).isEqualTo(10_000))
+      .hasPathSatisfying("$.cancel.approvalNo", value ->
+        assertThat(value).isEqualTo("30000002"))
+      .hasPathSatisfying("$.cancel.cancelledAt", value ->
+        assertThat(value).isEqualTo("2026-10-08T15:00:02+09:00"))
+      .hasPathSatisfying("$.cancel.result.code", value ->
+        assertThat(value).isEqualTo("0000"))
+      .hasPathSatisfying("$.cancel.result.message", value ->
+        assertThat(value).isEqualTo("정상"));
+    assertThat(second).hasStatus(HttpStatus.OK)
+      .bodyText().isEqualTo(bodyOf(first));
+    verify(cardCompanyClient, times(1)).send(any());
+  }
+
+  @Test
+  @DisplayName("C16 거절된 취소도 200이다 (결제 APPROVED, 취소 FAILED). 조회에는 가장 최근 취소 시도가 나오고," +
+    " 취소한 적이 없으면 null")
+  void getShowsLatestCancel() {
+    String txnId = insertApprovedPayment();
+    assertThat(get(txnId)).bodyJson()
+      .hasPathSatisfying("$.cancel", value ->
+        assertThat(value).isNull());
+
+    cancelResponseWith("2001", null);
+    MvcTestResult rejected = cancel(txnId, 10_000);
+    cancelResponseWith("0000", "30000002");
+    MvcTestResult retried = cancel(txnId, 10_000); // 실패한 취소는 다시 할 수 있다
+
+    assertThat(rejected).hasStatus(HttpStatus.OK)
+      .bodyJson()
+      .hasPathSatisfying("$.status", value ->
+        assertThat(value).isEqualTo("APPROVED"))
+      .hasPathSatisfying("$.cancel.status", value ->
+        assertThat(value).isEqualTo("FAILED"))
+      .hasPathSatisfying("$.cancel.result.code", value ->
+        assertThat(value).isEqualTo("2001"))
+      .hasPathSatisfying("$.cancel.result.message", value ->
+        assertThat(value).isEqualTo("원거래 없음"));
+    assertThat(get(txnId)).hasStatus(HttpStatus.OK)
+      .bodyJson()
+      .hasPathSatisfying("$.status", value ->
+        assertThat(value).isEqualTo("CANCELLED"))
+      .hasPathSatisfying("$.cancel.cancelTxnId", value ->
+        assertThat(value).isEqualTo(cancelTxnIdOf(retried)).isNotEqualTo(cancelTxnIdOf(rejected)))
+      .hasPathSatisfying("$.cancel.status", value ->
+        assertThat(value).isEqualTo("CANCELLED"));
+  }
+
+  @Test
+  @DisplayName("C17 승인된 결제가 아니면 409 NOT_CANCELLABLE. currentStatus에 결제의 현재 상태가 온다")
+  void notCancellable() {
+    String txnId = insertRequestedPayment();
+    paymentMapper.changeStatus(txnId, PaymentStatus.REQUESTED, PaymentStatus.DECLINED, "1001");
+
+    MvcTestResult result = cancel(txnId, 10_000);
+
+    assertProblem(result, HttpStatus.CONFLICT, "NOT_CANCELLABLE");
+    assertThat(result).bodyJson()
+      .hasPathSatisfying("$.currentStatus", value ->
+        assertThat(value).isEqualTo("DECLINED"));
+    verify(cardCompanyClient, never()).send(any());
+  }
+
+  @Test
+  @DisplayName("C18 취소 금액이 없거나 1원 미만이면 400 VALIDATION_FAILED. 카드사에 보내지 않는다")
+  void cancelValidation() {
+    String txnId = insertApprovedPayment();
+
+    MvcTestResult missing = cancelWithBody(txnId, "{}");
+    MvcTestResult zero = cancel(txnId, 0);
+
+    assertProblem(missing, HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
+    assertThat(missing).bodyJson().isLenientlyEqualTo("""
+      {"errors": [{"field": "amount", "reason": "필수다"}]}
+      """);
+    assertProblem(zero, HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
+    assertThat(zero).bodyJson().isLenientlyEqualTo("""
+      {"errors": [{"field": "amount", "reason": "1원 이상이어야 한다"}]}
+      """);
+    verify(cardCompanyClient, never()).send(any());
+  }
+
+  @Test
+  @DisplayName("C19 취소 금액이 결제 금액과 다르면 422 CANCEL_AMOUNT_MISMATCH. 카드사에 보내지 않는다")
+  void cancelAmountMismatch() {
+    String txnId = insertApprovedPayment(); // 10,000원
+
+    assertProblem(cancel(txnId, 9_999), HttpStatus.UNPROCESSABLE_CONTENT, "CANCEL_AMOUNT_MISMATCH");
+    verify(cardCompanyClient, never()).send(any());
+  }
+
   // ---------------------------------------------------------------- 도우미
 
   /**
@@ -350,6 +462,32 @@ class PaymentControllerTest extends IntegrationTest {
       new Outcome.Received(response(txnIdOf(invocation.<byte[]>getArgument(0)), responseCode, approvalNo)));
   }
 
+  /** 현재 API 키의 가맹점에 승인된 결제(10,000원)를 직접 넣는다. */
+  private String insertApprovedPayment() {
+    String txnId = insertRequestedPayment();
+    paymentMapper.approve(txnId, "30000001", LocalDateTime.of(2026, 10, 8, 10, 30, 1), "0000");
+    return txnId;
+  }
+
+  /**
+   * 0400에는 받은 취소 번호를 그대로 돌려주는 0410으로 답한다. 테스트 중간에 다시 불러도 되도록
+   * {@code doAnswer}로 바꾼다 ({@code when(mock.send(any()))}는 바꾸기 전 응답을 한 번 실행한다).
+   */
+  private void cancelResponseWith(String responseCode, String approvalNo) {
+    doAnswer(invocation -> {
+      String cancelTxnId = CANCEL_REQUEST.reader(invocation.<byte[]>getArgument(0)).getText(TXN_ID);
+      return new Outcome.Received(CANCEL_RESPONSE.writer()
+        .set(MSG_TYPE, "0410")
+        .set(TXN_ID, cancelTxnId)
+        .set(SENT_AT, "20261008150002")
+        .set(RESPONSE_CODE, responseCode)
+        .set(APPROVAL_NO, approvalNo)
+        .set(APPROVED_AT, "20261008150002")
+        .set(RESPONSE_MESSAGE, "정상")
+        .toBytes());
+    }).when(cardCompanyClient).send(any());
+  }
+
   private MvcTestResult approve(String idempotencyKey, String json) {
     return approveWithKey(apiKey, idempotencyKey, json);
   }
@@ -363,6 +501,24 @@ class PaymentControllerTest extends IntegrationTest {
       .exchange();
   }
 
+  private MvcTestResult cancel(String txnId, long amount) {
+    return cancelWithBody(txnId, """
+      {"amount":%d}
+      """.formatted(amount));
+  }
+
+  private MvcTestResult cancelWithBody(String txnId, String json) {
+    return mvc.post().uri("/v1/payments/" + txnId + "/cancel")
+      .header("X-Api-Key", apiKey)
+      .contentType(MediaType.APPLICATION_JSON)
+      .content(json)
+      .exchange();
+  }
+
+  private MvcTestResult get(String txnId) {
+    return mvc.get().uri("/v1/payments/" + txnId).header("X-Api-Key", apiKey).exchange();
+  }
+
   private static String body(String cardNumber, long amount, int installmentMonths) {
     return """
       {"cardNumber":"%s","cardExpiry":"2812","installmentMonths":%d,"amount":%d}
@@ -374,6 +530,14 @@ class PaymentControllerTest extends IntegrationTest {
    */
   private static String txnIdOf(MvcTestResult result) {
     return assertThat(result).bodyJson().extractingPath("$.txnId").asString().actual();
+  }
+
+  private static String cancelTxnIdOf(MvcTestResult result) {
+    return assertThat(result).bodyJson().extractingPath("$.cancel.cancelTxnId").asString().actual();
+  }
+
+  private static String bodyOf(MvcTestResult result) {
+    return assertThat(result).bodyText().actual();
   }
 
   private static String txnIdOf(byte[] request) {
