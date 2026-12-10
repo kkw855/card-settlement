@@ -444,6 +444,9 @@ components:
             - $ref: "#/components/schemas/Result"
             - type: "null"
         cancel:
+          description: |
+            승인 응답에서는 늘 `null`이다. 재현한 결제가 그 뒤 취소됐어도 담지 않는다 (`status`로 알 수 있고, 취소 내역은 조회로 본다).
+            조회·취소 응답에서 무엇이 오는지는 `Cancel`에 적었다. 취소한 적이 없으면 `null`이다.
           oneOf:
             - $ref: "#/components/schemas/Cancel"
             - type: "null"
@@ -473,7 +476,7 @@ components:
         - `type`은 `about:blank`라 응답에서 빠진다. RFC 9457 3.1.1에 따라 없으면 `about:blank`로 본다.
       required: [title, status, code]
       properties:
-        type: { type: string, default: about:blank, description: "`about:blank`이면 생략된다" }
+        type: { type: string, default: "about:blank", description: "`about:blank`이면 생략된다" }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
