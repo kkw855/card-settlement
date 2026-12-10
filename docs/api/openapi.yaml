@@ -240,7 +240,7 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422":
-          description: "`CANCEL_AMOUNT_MISMATCH`: v1은 전체 취소만 지원하므로 취소 금액이 결제 금액과 같아야 한다."
+          description: "`CANCEL_AMOUNT_MISMATCH`: v1은 전체 취소만 지원하므로 취소 금액이 결제 금액과 같아야 한다. 이미 취소된 결제도 금액이 다르면 재현하지 않고 422다."
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -401,7 +401,9 @@ components:
     Cancel:
       type: object
       required: [cancelTxnId, status, amount]
-      description: 가장 최근의 취소 시도
+      description: |
+        조회 응답에서는 가장 최근의 취소 시도다.
+        취소 응답에서는 이번 요청이 만든 취소다. 이미 취소된 결제라 재현했으면 그 결제를 취소한 취소다.
       properties:
         cancelTxnId: { $ref: "#/components/schemas/TxnId" }
         status: { $ref: "#/components/schemas/CancelStatus" }
