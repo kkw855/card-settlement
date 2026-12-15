@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 승인 API 스모크 테스트. 실제로 띄운 서버에 curl로 요청하고 응답 코드와 결과를 확인한다.
+# 승인·취소 API 스모크 테스트. 실제로 띄운 서버에 curl로 요청하고 응답 코드와 결과를 확인한다.
 #
 # 준비 (터미널 3개):
 #   docker compose up -d
@@ -30,6 +30,11 @@ approve() {
 get() {
   STATUS=$(curl -sS -o "$TMP/body" -w '%{http_code}' -H "X-Api-Key: $API_KEY" "$BASE_URL/v1/payments/$1")
 }
+# cancel <txnId> <금액> -> $STATUS, $TMP/body
+cancel() {
+  STATUS=$(curl -sS -o "$TMP/body" -w '%{http_code}' -X POST "$BASE_URL/v1/payments/$1/cancel" \
+  -H "X-Api-Key: $API_KEY" -H 'Content-Type: application/json' -d "{\"amount\":$2}")
+}
 # expect <설명> <HTTP 상태> <본문 조건 (jq)>
 expect() {
   if [[ $STATUS == "$2" ]] && jq -e "$3" "$TMP/body" > /dev/null 2>&1; then
@@ -50,6 +55,7 @@ get "$TXN_ID"
 expect "조회: 200, 카드번호는 마스킹" 200 '.status == "APPROVED" and .cardMasked == "411111******1111"'
 approve "$RUN-2" 10001 0
 expect "끝자리 001: 카드사 거절도 201" 201 '.status == "DECLINED" and .result.code == "1001"'
+DECLINED_TXN_ID=$(jq -r .txnId "$TMP/body")
 approve "$RUN-3" 10009 0
 expect "끝자리 009: 응답 지연 -> 망취소" 201 '.status == "NET_CANCELLED" and .result.code == "P002"'
 approve "$RUN-4" 10000 0 "wrong-key"
@@ -60,4 +66,13 @@ approve "$RUN-6" 10000 3
 expect "5만 원 미만 할부: 422" 422 '.code == "INSTALLMENT_NOT_ALLOWED"'
 approve "$RUN-1" 20000 0
 expect "같은 키에 다른 금액: 422" 422 '.code == "IDEMPOTENCY_KEY_REUSED"'
+cancel "$TXN_ID" 10000
+expect "취소: 200 CANCELLED, 취소 승인번호가 온다" 200 '.status == "CANCELLED" and .cancel.status == "CANCELLED" and .cancel.result.code == "0000" and .cancel.approvalNo != null'
+CANCEL_TXN_ID=$(jq -r .cancel.cancelTxnId "$TMP/body")
+cancel "$TXN_ID" 10000
+expect "같은 취소를 다시: 처음 취소를 재현" 200 ".status == \"CANCELLED\" and .cancel.cancelTxnId == \"$CANCEL_TXN_ID\""
+get "$TXN_ID"
+expect "조회: 결제 CANCELLED와 그 취소" 200 ".status == \"CANCELLED\" and .cancel.cancelTxnId == \"$CANCEL_TXN_ID\""
+cancel "$DECLINED_TXN_ID" 10001
+expect "거절된 결제 취소: 409, 현재 상태가 온다" 409 '.code == "NOT_CANCELLABLE" and .currentStatus == "DECLINED"'
 exit $FAILED
