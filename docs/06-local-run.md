@@ -1,6 +1,6 @@
 # 06. 로컬 실행과 스모크 테스트
 
-승인 API를 내 컴퓨터에 띄우고, 실제 HTTP 요청으로 기본 거래를 확인하는 방법이다. Docker와 JDK 21만 있으면 되고 홈랩이나 외부 서비스는 쓰지 않는다.
+승인·취소 API를 내 컴퓨터에 띄우고, 실제 HTTP 요청으로 기본 거래를 확인하는 방법이다. Docker와 JDK 21만 있으면 되고 홈랩이나 외부 서비스는 쓰지 않는다.
 
 ## 1. 구성
 
@@ -8,9 +8,9 @@
 |---|---|---|
 | Oracle | `docker compose up -d` | `127.0.0.1:1521` |
 | 가상 카드사 (simulator) | `./gradlew :simulator:run` | TCP `8583` |
-| 승인 API (online-api) | `./gradlew :online-api:bootRun` | HTTP `8080` |
+| 승인·취소 API (online-api) | `./gradlew :online-api:bootRun` | HTTP `8080` |
 
-[scripts/smoke-test.sh](../scripts/smoke-test.sh)가 승인 API에 curl로 요청한다. 승인 API는 카드사에 0100 전문을 보내고 결과를 Oracle에 남긴다.
+[scripts/smoke-test.sh](../scripts/smoke-test.sh)가 API에 curl로 요청한다. API는 카드사에 0100(승인)·0400(취소) 전문을 보내고 결과를 Oracle에 남긴다.
 
 ## 2. 준비
 
@@ -69,14 +69,54 @@ scripts/smoke-test.sh
 | 7 | 소수 금액 | `10000.5` | 400 `VALIDATION_FAILED` |
 | 8 | 할부 제한 | 10,000원, 3개월 | 422 `INSTALLMENT_NOT_ALLOWED` |
 | 9 | 키 재사용 | 1과 같은 키, 20,000원 | 422 `IDEMPOTENCY_KEY_REUSED` |
+| 10 | 취소 | 1의 결제, 10,000원 | 200, 결제·취소 `CANCELLED`, 취소 결과 `0000`, 취소 승인번호 |
+| 11 | 같은 취소를 다시 | 10과 같은 요청 | 200, 10과 같은 `cancelTxnId` (카드사에 다시 보내지 않는다) |
+| 12 | 취소 뒤 조회 | `GET /v1/payments/{txnId}` | 200, 결제 `CANCELLED`, `cancel`은 10의 취소 |
+| 13 | 취소할 수 없는 결제 | 4의 결제(거절), 10,001원 | 409 `NOT_CANCELLABLE`, `currentStatus` = `DECLINED` |
 
-- 모두 맞으면 `ok` 9줄이 나오고 종료 코드는 0이다. 하나라도 틀리면 `FAIL` 줄에 실제 응답을 찍고 종료 코드 1로 끝난다. 그래서 CI나 다른 스크립트에서도 그대로 쓸 수 있다.
-- 3~4초 걸린다 (2026-11-24 확인: 3.4초). 그중 3초는 5번에서 PG가 카드사 응답을 기다리는 시간(read timeout)이다. 시뮬레이터는 5초 뒤에야 응답한다. 이어서 보내는 망취소(0420)에는 바로 답(0430)이 온다.
+- 모두 맞으면 `ok` 13줄이 나오고 종료 코드는 0이다. 하나라도 틀리면 `FAIL` 줄에 실제 응답을 찍고 종료 코드 1로 끝난다. 그래서 CI나 다른 스크립트에서도 그대로 쓸 수 있다.
+- 3~4초 걸린다 (2026-12-10 확인: 3.5초. 앱을 띄우고 처음 돌리면 3.8~4.2초). 그중 3초는 5번에서 PG가 카드사 응답을 기다리는 시간(read timeout)이다. 시뮬레이터는 5초 뒤에야 응답한다. 이어서 보내는 망취소(0420)에는 바로 답(0430)이 온다. 취소(0400)에도 바로 답(0410)이 온다.
 - 5번은 결과를 모르는 거래를 망취소로 정리한 결과다. PG는 `UNKNOWN`을 먼저 저장하고 0420을 보낸다. 시뮬레이터가 원장의 승인을 무효로 만들고 0430으로 답하면 `NET_CANCELLED`로 바꾼다 ([05-approval-flow.md](05-approval-flow.md)).
 - 5번이 `UNKNOWN` / `P003`으로 FAIL이고 20초 넘게 걸렸다면 망취소가 4번 모두 실패한 것이다. 승인 API 로그의 `망취소 실패` 줄에 이유가 남는다.
-- 멱등 키는 DB에 영구 보관되므로 실행마다 `uuidgen`으로 새 키를 만든다. 결제는 실행마다 3건(1·4·5번)씩 쌓인다.
+- 10~13번은 취소다. 기존 확인의 순서를 바꾸지 않도록 끝에 붙였다. 11번은 재현이라 취소 행을 새로 만들지 않고, 13번은 저장하기 전에 409로 막힌다.
+- 멱등 키는 DB에 영구 보관되므로 실행마다 `uuidgen`으로 새 키를 만든다. 결제는 실행마다 3건(1·4·5번), 취소는 1건(10번)씩 쌓인다. 1번 결제는 10번에서 `CANCELLED`가 된다.
+- 금액 불일치(422)와 취소의 망취소(원전문구분코드 `0400`인 0420)는 넣지 않았다. 422는 저장 전에 막히는 검사라 단위 테스트([CancelServiceTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/CancelServiceTest.java) U11, [PaymentControllerTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/PaymentControllerTest.java) C19)로 충분하다. 취소의 망취소는 만들 수 없다. 시뮬레이터에 0410을 늦추는 규칙이 없다 (5장).
 - 다른 주소로 띄웠으면 `BASE_URL=http://localhost:18080 scripts/smoke-test.sh`처럼 넘긴다.
 - 금액 끝자리 규칙은 [02-message-spec.md](02-message-spec.md) 4장에 있다.
+
+### 결제 하나의 전문을 승인부터 취소까지 보기
+
+취소의 전문은 결제가 아니라 취소의 거래고유번호로 남는다 ([05-approval-flow.md](05-approval-flow.md)의 "로그를 읽을 때 주의할 점"). 가장 최근에 취소한 결제의 전문을 이어서 보려면 프로젝트 루트에서 실행한다.
+
+```bash
+docker compose exec -T oracle bash -c 'sqlplus -s "$APP_USER/$APP_USER_PASSWORD@//localhost/FREEPDB1"' <<'SQL'
+SET PAGESIZE 50 LINESIZE 120 FEEDBACK OFF
+COLUMN txn_id FORMAT A20
+COLUMN msg_type FORMAT A8
+COLUMN direction FORMAT A9
+COLUMN response_code FORMAT A13
+WITH target AS (SELECT payment_id FROM payment_cancel ORDER BY cancel_id DESC FETCH FIRST 1 ROW ONLY)
+SELECT l.txn_id, l.msg_type, l.direction, l.response_code
+  FROM message_log l
+ WHERE l.txn_id IN (SELECT p.txn_id FROM payment p JOIN target t ON t.payment_id = p.payment_id
+                    UNION ALL
+                    SELECT c.cancel_txn_id FROM payment_cancel c JOIN target t ON t.payment_id = c.payment_id)
+ ORDER BY l.log_id;
+SQL
+```
+
+새 DB에서 스모크 테스트를 한 번 돌린 직후의 결과다 (2026-12-10). 앞 2행은 1번 결제의 번호, 뒤 2행은 10번 취소의 번호로 남았다.
+
+```text
+TXN_ID               MSG_TYPE DIRECTION RESPONSE_CODE
+-------------------- -------- --------- -------------
+P2026121000000000001 0100     SEND
+P2026121000000000001 0110     RECV      0000
+P2026121000000000006 0400     SEND
+P2026121000000000006 0410     RECV      0000
+```
+
+번호는 실행마다 다르다. 승인과 취소가 같은 시퀀스를 쓰고, 재현(2·11번)과 키 재사용(9번)처럼 INSERT에서 막힌 요청도 번호를 하나씩 쓰기 때문이다.
 
 ### 망취소가 끝까지 실패하는 경우 (끝자리 119)
 
@@ -116,7 +156,9 @@ SQL
 | 카드사 | `CardCompanyClient`를 Mockito로 대신한다 | 시뮬레이터 프로세스와 실제 TCP |
 | 설정 | 테스트 전용 키, 망취소 대기 0초 (`IntegrationTest`) | `.env`, `local` 프로필, bootRun 설정 |
 
-PG([CardMessageLayouts](../online-api/src/main/java/io/github/kkw855/settlement/online/card/CardMessageLayouts.java))와 시뮬레이터([MessageLayouts](../simulator/src/main/java/io/github/kkw855/settlement/simulator/MessageLayouts.java))는 전문 정의를 따로 갖는다. 둘이 실제 소켓으로 0100·0110과 0420·0430을 주고받는지는 지금은 스모크 테스트에서만 확인한다. 0420·0430은 5번(끝자리 009)이 지나간다.
+PG([CardMessageLayouts](../online-api/src/main/java/io/github/kkw855/settlement/online/card/CardMessageLayouts.java))와 시뮬레이터([MessageLayouts](../simulator/src/main/java/io/github/kkw855/settlement/simulator/MessageLayouts.java))는 전문 정의를 따로 갖는다. 둘이 실제 소켓으로 0100·0110, 0400·0410, 0420·0430을 주고받는지는 지금은 스모크 테스트에서만 확인한다. 0400·0410은 10번이, 0420·0430은 5번(끝자리 009)이 지나간다.
+
+원전문구분코드가 `0400`인 0420(취소의 망취소)은 스모크 테스트로 만들 수 없다. 시뮬레이터에는 0110을 늦추는 끝자리 규칙(009·109·119)만 있고 0410을 늦추는 규칙은 없어서, 취소의 결과를 모르는 상황이 생기지 않는다. 그래서 이 조합은 양쪽 단위 테스트가 각자의 전문 정의로 확인할 뿐이다 ([CancelServiceTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/CancelServiceTest.java) U5, 시뮬레이터 [CancellationTest](../simulator/src/test/java/io/github/kkw855/settlement/simulator/CancellationTest.java) N7).
 
 ## 6. 문제 해결
 
@@ -124,9 +166,11 @@ PG([CardMessageLayouts](../online-api/src/main/java/io/github/kkw855/settlement/
 |---|---|---|
 | bootRun이 `LOCAL_MERCHANT_API_KEY가 없다`를 남기고 멈춘다 | `.env`에 키가 없다 | 2장대로 넣는다 |
 | bootRun이 `M000000001의 API 키가 LOCAL_MERCHANT_API_KEY와 다르다`를 남기고 멈춘다 | `.env`의 키를 바꿨는데 DB에는 예전 키의 해시가 있다 | 키를 되돌린다. 아니면 `docker compose down -v`로 DB 볼륨을 지우고 다시 띄운다 (스키마와 데이터가 모두 지워진다) |
-| 1~5번이 FAIL이고 응답이 `DECLINED` / `P001` | 시뮬레이터가 꺼져 있어 카드사에 보내지 못했다 | `./gradlew :simulator:run` |
+| 1~5번과 10~12번이 FAIL이고 승인 응답이 `DECLINED` / `P001` | 시뮬레이터가 꺼져 있어 카드사에 보내지 못했다. 1번 결제가 `DECLINED`라 그 결제의 취소(10·11번)는 409이고, 12번 조회에도 취소가 없다 | `./gradlew :simulator:run` |
 | 6번만 ok이고 나머지는 HTTP 401 | 키에 맞는 가맹점이 없다. 새 DB에 `local` 프로필 없이 띄우면 생긴다 | 3장의 프로필 설정 |
-| `curl: (7) Failed to connect`를 찍고 바로 끝난다 | 승인 API가 떠 있지 않다 | `./gradlew :online-api:bootRun` |
+| `curl: (7) Failed to connect`를 찍고 바로 끝난다 | API(online-api)가 떠 있지 않다 | `./gradlew :online-api:bootRun` |
+| 직접 보낸 취소가 200인데 `cancel.status`가 `FAILED`, `cancel.result.code`가 `2001` | 시뮬레이터를 재시작했다. 카드사 원장은 메모리에만 있어서, 재시작 전에 승인한 결제는 카드사에 원거래가 없다 | 시뮬레이터를 띄운 뒤 새로 승인한 결제로 취소한다. 재시작 전 결제는 다시 취소해도 `2001`이다 |
+| 직접 보낸 취소가 200인데 `cancel.result.code`가 `P001` | 시뮬레이터가 꺼져 있어 0400을 보내지 못했다. 취소만 `FAILED`이고 결제는 `APPROVED` 그대로다 (2026-12-10 확인: 0.05초) | `./gradlew :simulator:run`. 꺼지기 전에 승인한 결제는 위 줄처럼 `2001`이 된다 |
 
 ## 7. 설계 이유
 

@@ -8,8 +8,8 @@
 - `docs/02-message-spec.md` — 전문·파일 바이트 명세, 골든 샘플, 시뮬레이터 테스트 규칙
 - `docs/03-api.md` + `docs/api/openapi.yaml` — 승인·취소 API 계약과 설계 이유 (멱등성, 결과 코드, 응답 시간 상한)
 - `docs/04-batch.md` — 배치 잡 구성, 재시작 규칙, 대사 분류, 정산·배분, 지급 파일, 인덱스, 측정 계획
-- `docs/05-approval-flow.md` + `docs/diagrams/` — 구현된 승인 흐름: 클래스 연결도, 호출 순서, 검사 순서, 트랜잭션 경계, 오류 응답. 구현이 바뀌면 다이어그램(SVG·PNG)도 갱신한다.
-- `docs/06-local-run.md` — 로컬 실행(compose, 시뮬레이터, bootRun의 local 프로필과 가맹점 시드), 스모크 테스트(`scripts/smoke-test.sh`), 문제 해결. 승인 결과가 바뀌면(예: 망취소) 4장 표와 스크립트의 기대값을 함께 맞춘다.
+- `docs/05-approval-flow.md` + `docs/diagrams/` — 구현된 승인·취소 흐름: 클래스 연결도, 호출 순서, 검사 순서, 트랜잭션 경계, 오류 응답. 구현이 바뀌면 다이어그램(SVG·PNG)도 갱신한다.
+- `docs/06-local-run.md` — 로컬 실행(compose, 시뮬레이터, bootRun의 local 프로필과 가맹점 시드), 스모크 테스트(`scripts/smoke-test.sh`), 문제 해결. 승인·취소 결과가 바뀌면(예: 망취소) 4장 표와 스크립트의 기대값을 함께 맞춘다.
 - `core/src/main/resources/db/migration/` — Flyway 마이그레이션 (ADR-0006). 적용된 파일은 고치지 않고 새 버전을 추가한다.
 - `docs/adr/` — 설계 결정. 결정을 바꾸면 새 ADR을 추가하고 기존 ADR 상태를 갱신한다.
 
@@ -23,8 +23,8 @@
   - 도메인, ERD, 전문·파일 명세, ADR ✅
   - 승인 API 계약(`docs/03-api.md`, OpenAPI), 배치 잡 설계(`docs/04-batch.md`) ✅
 - Phase 1 기반 ✅: 멀티모듈, docker compose(Oracle), Flyway V1, `codec` (골든 샘플 테스트)
-- Phase 2 온라인 ← 다음: 시뮬레이터 전문 서버, 승인·취소 API, 타임아웃·망취소
-- Phase 3 배치: 매입 적재 → 대사 → 정산 잡, 지급 파일 잡
+- Phase 2 온라인 ✅: 시뮬레이터 전문 서버, 승인·취소 API, 타임아웃·망취소
+- Phase 3 배치 ← 다음: 매입 적재 → 대사 → 정산 잡, 지급 파일 잡
 - Phase 4 측정: 100만 건 합성 데이터, chunk 크기별 처리 시간 → README
 - **완성선 (v1)**: Phase 0~4
 - 완성선 이후: React 관리 화면(대사 불일치 처리, 정산 조회), 부분 취소, 매입 청구 파일, 음수 정산 상계, 상시 연결 전문 통신

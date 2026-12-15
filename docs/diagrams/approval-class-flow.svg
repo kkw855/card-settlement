@@ -1,23 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2377" viewBox="0 0 1600 2377" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2925" viewBox="0 0 1600 2925" role="img" aria-labelledby="title desc">
 <title id="title">approval-class-flow</title>
-<desc id="desc">현재 구현 기준 카드 승인과 망취소 처리의 클래스 책임과 호출 흐름. 자세한 설명은 ../05-approval-flow.md 참조.</desc>
+<desc id="desc">현재 구현 기준 카드 승인·취소와 망취소 처리의 클래스 책임과 호출 흐름. 자세한 설명은 ../05-approval-flow.md 참조.</desc>
 <g font-family="-apple-system, BlinkMacSystemFont, Apple SD Gothic Neo, Malgun Gothic, sans-serif">
-<rect x="0" y="0" width="1600" height="2377" rx="0" fill="#ffffff"/>
-<text x="60" y="76.0" font-size="38" font-weight="700" fill="#172b4d" text-anchor="start">카드 승인: 어떤 클래스가 무엇을 담당할까?</text>
-<text x="60" y="123.0" font-size="21" font-weight="400" fill="#52647c" text-anchor="start">현재 구현 기준 · 승인 0100 / 0110 · 결과를 모르면 망취소 0420 / 0430 · 선은 호출·데이터 전달 관계</text>
+<rect x="0" y="0" width="1600" height="2925" rx="0" fill="#ffffff"/>
+<text x="60" y="76.0" font-size="38" font-weight="700" fill="#172b4d" text-anchor="start">카드 승인·취소: 어떤 클래스가 무엇을 담당할까?</text>
+<text x="60" y="123.0" font-size="21" font-weight="400" fill="#52647c" text-anchor="start">현재 구현 기준 · 승인 0100 / 0110 · 취소 0400 / 0410 · 결과를 모르면 망취소 0420 / 0430 · 선은 호출·데이터 전달 관계</text>
 <rect x="590" y="154" width="410" height="52" rx="26" fill="#ffffff" stroke="#52647c" stroke-width="1.5"/>
 <text x="795" y="187.0" font-size="20" font-weight="700" fill="#172b4d" text-anchor="middle">가맹점 · HTTP 요청</text>
 <path d="M 795.00,206.00 L 795.00,282.00" fill="none" stroke="#2563b0" stroke-width="2.4"/>
 <path d="M 795.00,282.00 L 789.67,271.25 L 800.33,271.25 Z" fill="#2563b0" stroke="none" stroke-width="0"/>
-<rect x="643" y="230" width="304" height="27.65" rx="3" fill="#ffffff"/>
-<text x="795" y="250.0" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">POST /v1/payments (X-Api-Key)</text>
+<rect x="652" y="230" width="286" height="27.65" rx="3" fill="#ffffff"/>
+<text x="795" y="250.0" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">POST /v1/payments · /{txnId}/cancel</text>
 <rect x="60" y="282" width="390" height="226" rx="14" fill="#f2f6fc" stroke="#cfdae6"/>
 <rect x="60" y="298" width="5" height="194" rx="2" fill="#2563b0"/>
 <text x="82" y="314.0" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · HTTP 입구</text>
 <text x="82" y="355.0" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">PaymentController</text>
-<text x="82" y="393.0" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">approve() / get()</text>
-<text x="82" y="422.0" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">@Valid 본문 · 멱등 키 확인</text>
-<text x="82" y="451.0" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">201 + Location으로 응답</text>
+<text x="82" y="393.0" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">approve() / get() / cancel()</text>
+<text x="82" y="422.0" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">@Valid 본문 · 승인만 멱등 키</text>
+<text x="82" y="451.0" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">승인 201 + Location · 취소 200</text>
 <rect x="590" y="282" width="410" height="226" rx="14" fill="#f2f6fc" stroke="#cfdae6"/>
 <rect x="590" y="298" width="5" height="194" rx="2" fill="#2563b0"/>
 <text x="612" y="314.0" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · /v1/** 인증</text>
@@ -123,8 +123,8 @@
 <text x="82" y="1248" font-size="15" font-weight="700" fill="#087f8c" text-anchor="start">CORE · MYBATIS → SQL</text>
 <text x="82" y="1289" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">PaymentMapper</text>
 <text x="82" y="1327" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">nextTxnSequence() / insert()</text>
-<text x="82" y="1356" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">approve() / changeStatus()</text>
-<text x="82" y="1385" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">조회: findByTxnId() 등</text>
+<text x="82" y="1356" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">approve() / cancel()</text>
+<text x="82" y="1385" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">changeStatus() · findByTxnId() 등</text>
 <path d="M 151.00,1084.00 L 151.00,1216.00" fill="none" stroke="#087f8c" stroke-width="2.4"/>
 <path d="M 151.00,1216.00 L 145.67,1205.25 L 156.33,1205.25 Z" fill="#087f8c" stroke="none" stroke-width="0"/>
 <rect x="59" y="1130" width="186" height="27.65" rx="3" fill="#ffffff"/>
@@ -155,13 +155,13 @@
 <path d="M 1274.00,1252.00 L 1268.67,1241.25 L 1279.33,1241.25 Z" fill="#2563b0" stroke="none" stroke-width="0"/>
 <path d="M 1397.00,1252.00 L 1397.00,1103.00" fill="none" stroke="#7851a9" stroke-width="2.4" stroke-dasharray="7 6"/>
 <path d="M 1397.00,1103.00 L 1402.33,1113.75 L 1391.67,1113.75 Z" fill="#7851a9" stroke="none" stroke-width="0"/>
-<rect x="1149" y="1135" width="372" height="27.65" rx="3" fill="#ffffff"/>
-<text x="1335.0" y="1155" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">TCP: 0100·0420 ↓   /   0110·0430 ↑</text>
+<rect x="1148" y="1135" width="373" height="27.65" rx="3" fill="#ffffff"/>
+<text x="1335.0" y="1155" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">TCP: 0100·0400·0420 ↓   /   0110·0410·0430 ↑</text>
 <rect x="1130" y="1440" width="410" height="137" rx="14" fill="#ffffff" stroke="#cfdae6"/>
 <rect x="1130" y="1456" width="5" height="105" rx="2" fill="#7851a9"/>
 <text x="1152" y="1472" font-size="15" font-weight="700" fill="#7851a9" text-anchor="start">카드사 업무 판단</text>
 <text x="1152" y="1512" font-size="25" font-weight="700" fill="#172b4d" text-anchor="start">CardCompany</text>
-<text x="1152" y="1551" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">handle() → approve() / netCancel()</text>
+<text x="1152" y="1551" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">approve() / cancel() / netCancel()</text>
 <path d="M 1335.00,1395.00 L 1335.00,1440.00" fill="none" stroke="#7851a9" stroke-width="2.4"/>
 <path d="M 1335.00,1440.00 L 1329.67,1429.25 L 1340.33,1429.25 Z" fill="#7851a9" stroke="none" stroke-width="0"/>
 <rect x="1130" y="1617" width="410" height="99" rx="14" fill="#ffffff" stroke="#cfdae6"/>
@@ -173,7 +173,7 @@
 <path d="M 1335.00,1617.00 L 1329.67,1606.25 L 1340.33,1606.25 Z" fill="#7851a9" stroke="none" stroke-width="0"/>
 <rect x="60" y="1558" width="940" height="176" rx="16" fill="#edf8f8" stroke="#b2d4d5"/>
 <text x="86" y="1610" font-size="30" font-weight="700" fill="#087f8c" text-anchor="start">Oracle DB</text>
-<text x="86" y="1661" font-size="23" font-weight="400" fill="#172b4d" text-anchor="start">payment · txn_id_seq</text>
+<text x="86" y="1661" font-size="23" font-weight="400" fill="#172b4d" text-anchor="start">payment · payment_cancel · txn_id_seq</text>
 <text x="616" y="1661" font-size="23" font-weight="400" fill="#172b4d" text-anchor="start">message_log</text>
 <text x="86" y="1706" font-size="19" font-weight="400" fill="#52647c" text-anchor="start">Mapper XML의 SQL로 저장 · 각 문장은 별도 커밋 (상위 트랜잭션이 없는 호출 기준)</text>
 <path d="M 255.00,1437.00 L 255.00,1558.00" fill="none" stroke="#087f8c" stroke-width="2.4"/>
@@ -184,51 +184,105 @@
 <path d="M 795.00,1558.00 L 789.67,1547.25 L 800.33,1547.25 Z" fill="#087f8c" stroke="none" stroke-width="0"/>
 <rect x="647" y="1478" width="296" height="27.65" rx="3" fill="#ffffff"/>
 <text x="795.0" y="1498" font-size="17" font-weight="400" fill="#087f8c" text-anchor="middle">전문 로그 INSERT</text>
-<rect x="40" y="1766" width="1520" height="330" rx="16" fill="#f7fafd" stroke="#c9d6e6"/>
-<text x="60" y="1804" font-size="21" font-weight="700" fill="#172b4d" text-anchor="start">결과를 모를 때만: ApprovalService가 UNKNOWN을 먼저 커밋한 뒤 망취소를 요청합니다</text>
+<rect x="40" y="1766" width="1520" height="516" rx="16" fill="#f7fafd" stroke="#c9d6e6"/>
+<text x="60" y="1804" font-size="21" font-weight="700" fill="#172b4d" text-anchor="start">취소일 때: PaymentController.cancel()이 CancelService를 부르고, 0400을 보내기 전에 REQUESTED 취소를 커밋합니다</text>
 <rect x="60" y="1828" width="390" height="200" rx="14" fill="#f2f6fc" stroke="#cfdae6"/>
 <rect x="60" y="1844" width="5" height="168" rx="2" fill="#2563b0"/>
-<text x="82" y="1860" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · 재시도</text>
-<text x="82" y="1901" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">NetCanceller</text>
-<text x="82" y="1939" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">netCancel()</text>
-<text x="82" y="1968" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">최초 1회 + 재시도 3회</text>
-<text x="82" y="1997" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">대기 1초 → 2초 → 4초</text>
+<text x="82" y="1860" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · 업무 처리</text>
+<text x="82" y="1901" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">CancelService</text>
+<text x="82" y="1939" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">cancel() / replay()</text>
+<text x="82" y="1968" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">정지·결제·금액·상태 검사</text>
+<text x="82" y="1997" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">REQUESTED 저장 · 결과 반영</text>
 <rect x="590" y="1828" width="410" height="200" rx="14" fill="#f2f6fc" stroke="#cfdae6"/>
 <rect x="590" y="1844" width="5" height="168" rx="2" fill="#2563b0"/>
 <text x="612" y="1860" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · 전문과 업무 결과 연결</text>
-<text x="612" y="1901" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">NetCancelGateway</text>
-<text x="612" y="1939" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">netCancel() / interpret()</text>
-<text x="612" y="1968" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0420 생성 · 송수신 로그 호출</text>
-<text x="612" y="1997" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0430 검증 → Voided / Failed</text>
+<text x="612" y="1901" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">CancelGateway</text>
+<text x="612" y="1939" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">cancel() / interpret()</text>
+<text x="612" y="1968" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0400 생성 · 송수신 로그 호출</text>
+<text x="612" y="1997" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0410 검증·해석 → Result</text>
 <rect x="1130" y="1828" width="410" height="200" rx="14" fill="#f2f6fc" stroke="#cfdae6"/>
 <rect x="1130" y="1844" width="5" height="168" rx="2" fill="#2563b0"/>
 <text x="1152" y="1860" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · 승인과 같은 객체</text>
 <text x="1152" y="1897" font-size="22" font-weight="700" fill="#172b4d" text-anchor="start">MessageLogger</text>
 <text x="1152" y="1927" font-size="22" font-weight="700" fill="#172b4d" text-anchor="start">CardCompanyClient</text>
-<text x="1152" y="1965" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0420 SEND · 0430 RECV 로그</text>
-<text x="1152" y="1994" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">로그 txn_id는 원거래 번호</text>
+<text x="1152" y="1965" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0400 SEND · 0410 RECV 로그</text>
+<text x="1152" y="1994" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">로그 txn_id는 취소 거래번호</text>
 <path d="M 450.00,1906.00 L 590.00,1906.00" fill="none" stroke="#2563b0" stroke-width="2.4"/>
 <path d="M 590.00,1906.00 L 579.25,1911.33 L 579.25,1900.67 Z" fill="#2563b0" stroke="none" stroke-width="0"/>
-<rect x="457" y="1867" width="126" height="27.65" rx="3" fill="#ffffff"/>
-<text x="520.0" y="1887" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">최대 4번</text>
+<rect x="478" y="1867" width="84" height="27.65" rx="3" fill="#ffffff"/>
+<text x="520.0" y="1887" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">취소 요청</text>
 <path d="M 590.00,1985.00 L 450.00,1985.00" fill="none" stroke="#7851a9" stroke-width="2.4" stroke-dasharray="7 6"/>
 <path d="M 450.00,1985.00 L 460.75,1979.67 L 460.75,1990.33 Z" fill="#7851a9" stroke="none" stroke-width="0"/>
-<rect x="457" y="1997" width="126" height="27.65" rx="3" fill="#ffffff"/>
-<text x="520.0" y="2017" font-size="17" font-weight="400" fill="#7851a9" text-anchor="middle">Voided/Failed</text>
+<rect x="470" y="1997" width="99" height="27.65" rx="3" fill="#ffffff"/>
+<text x="520.0" y="2017" font-size="17" font-weight="400" fill="#7851a9" text-anchor="middle">Result 반환</text>
 <path d="M 1000.00,1906.00 L 1130.00,1906.00" fill="none" stroke="#2563b0" stroke-width="2.4"/>
 <path d="M 1130.00,1906.00 L 1119.25,1911.33 L 1119.25,1900.67 Z" fill="#2563b0" stroke="none" stroke-width="0"/>
-<rect x="1007" y="1867" width="116" height="27.65" rx="3" fill="#ffffff"/>
-<text x="1065.0" y="1887" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">send(0420)</text>
+<rect x="1012" y="1867" width="106" height="27.65" rx="3" fill="#ffffff"/>
+<text x="1065.0" y="1887" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">send(0400)</text>
 <path d="M 1130.00,1985.00 L 1000.00,1985.00" fill="none" stroke="#7851a9" stroke-width="2.4" stroke-dasharray="7 6"/>
 <path d="M 1000.00,1985.00 L 1010.75,1979.67 L 1010.75,1990.33 Z" fill="#7851a9" stroke="none" stroke-width="0"/>
-<rect x="1007" y="1997" width="116" height="27.65" rx="3" fill="#ffffff"/>
+<rect x="1022" y="1997" width="87" height="27.65" rx="3" fill="#ffffff"/>
 <text x="1065.0" y="2017" font-size="17" font-weight="400" fill="#7851a9" text-anchor="middle">Outcome</text>
-<text x="60" y="2068" font-size="19" font-weight="400" fill="#52647c" text-anchor="start">Voided → NET_CANCELLED(P002)로 갱신   /   4번 모두 Failed → UNKNOWN(P003) 그대로 두고 오류 로그</text>
-<path d="M 60.00,2133.00 L 1540.00,2133.00" fill="none" stroke="#cfdae6" stroke-width="2"/>
-<text x="60" y="2176" font-size="20" font-weight="700" fill="#172b4d" text-anchor="start">읽는 법</text>
-<text x="192" y="2176" font-size="20" font-weight="400" fill="#52647c" text-anchor="start">파란 화살표: 처리·전송   /   보라 점선: 반환·응답   /   청록 화살표: DB 저장·조회</text>
-<text x="60" y="2221.0" font-size="21" font-weight="700" fill="#172b4d" text-anchor="start">핵심: Interceptor가 가맹점을 정하고, Controller는 HTTP 요청·응답만 다룹니다.</text>
-<text x="60" y="2257.0" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">결제 상태는 Service가, 전문 해석·로그 호출은 두 Gateway가, 재시도는 NetCanceller가, 실제 송수신은 Client가 맡습니다.</text>
-<rect x="60" y="2285" width="1480" height="52" rx="8" fill="#fff6e8"/>
-<text x="80" y="2317.0" font-size="20" font-weight="400" fill="#a95d12" text-anchor="start">아직 없는 것: 취소 API(0400)와 취소를 되돌리는 망취소(원전문 0400). 시뮬레이터는 둘 다 지원합니다.</text>
+<rect x="60" y="2098" width="390" height="160" rx="14" fill="#edf8f8" stroke="#cfdae6"/>
+<rect x="60" y="2114" width="5" height="128" rx="2" fill="#087f8c"/>
+<text x="82" y="2130" font-size="15" font-weight="700" fill="#087f8c" text-anchor="start">CORE · MYBATIS → SQL</text>
+<text x="82" y="2171" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">PaymentCancelMapper</text>
+<text x="82" y="2209" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">insert() / cancel() / changeStatus()</text>
+<text x="82" y="2238" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">조회: findLatestByPaymentId() 등</text>
+<path d="M 255.00,2028.00 L 255.00,2098.00" fill="none" stroke="#087f8c" stroke-width="2.4"/>
+<path d="M 255.00,2098.00 L 249.67,2087.25 L 260.33,2087.25 Z" fill="#087f8c" stroke="none" stroke-width="0"/>
+<rect x="153" y="2049" width="204" height="27.65" rx="3" fill="#ffffff"/>
+<text x="255.0" y="2069" font-size="17" font-weight="400" fill="#087f8c" text-anchor="middle">payment_cancel 저장·갱신</text>
+<text x="510" y="2124" font-size="19" font-weight="400" fill="#172b4d" text-anchor="start">• 결제는 PaymentQueryService로 읽는다. 없거나 다른 가맹점의 결제면 404</text>
+<text x="510" y="2154" font-size="19" font-weight="400" fill="#172b4d" text-anchor="start">• 진행 중·성공한 취소는 결제당 1건 (uk_payment_cancel_active)</text>
+<text x="532" y="2184" font-size="19" font-weight="400" fill="#172b4d" text-anchor="start">INSERT가 막히면 결제가 CANCELLED일 때 처음 취소를 200으로 재현, 아니면 409</text>
+<text x="510" y="2214" font-size="19" font-weight="400" fill="#172b4d" text-anchor="start">• CANCELLED는 취소·결제 두 UPDATE를 TransactionTemplate 한 트랜잭션으로</text>
+<text x="510" y="2244" font-size="19" font-weight="400" fill="#172b4d" text-anchor="start">• 결과를 모르면 취소를 UNKNOWN(P003)으로 커밋하고 아래 망취소(원전문 0400)로</text>
+<rect x="40" y="2314" width="1520" height="330" rx="16" fill="#f7fafd" stroke="#c9d6e6"/>
+<text x="60" y="2352" font-size="21" font-weight="700" fill="#172b4d" text-anchor="start">결과를 모를 때만: ApprovalService·CancelService가 UNKNOWN을 먼저 커밋한 뒤 망취소를 요청합니다</text>
+<rect x="60" y="2376" width="390" height="200" rx="14" fill="#f2f6fc" stroke="#cfdae6"/>
+<rect x="60" y="2392" width="5" height="168" rx="2" fill="#2563b0"/>
+<text x="82" y="2408" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · 재시도</text>
+<text x="82" y="2449" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">NetCanceller</text>
+<text x="82" y="2487" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">netCancel(원전문 0100·0400)</text>
+<text x="82" y="2516" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">최초 1회 + 재시도 3회</text>
+<text x="82" y="2545" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">대기 1초 → 2초 → 4초</text>
+<rect x="590" y="2376" width="410" height="200" rx="14" fill="#f2f6fc" stroke="#cfdae6"/>
+<rect x="590" y="2392" width="5" height="168" rx="2" fill="#2563b0"/>
+<text x="612" y="2408" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · 전문과 업무 결과 연결</text>
+<text x="612" y="2449" font-size="26" font-weight="700" fill="#172b4d" text-anchor="start">NetCancelGateway</text>
+<text x="612" y="2487" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">netCancel() / interpret()</text>
+<text x="612" y="2516" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0420 생성 · 송수신 로그 호출</text>
+<text x="612" y="2545" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0430 검증 → Voided / Failed</text>
+<rect x="1130" y="2376" width="410" height="200" rx="14" fill="#f2f6fc" stroke="#cfdae6"/>
+<rect x="1130" y="2392" width="5" height="168" rx="2" fill="#2563b0"/>
+<text x="1152" y="2408" font-size="15" font-weight="700" fill="#2563b0" text-anchor="start">ONLINE-API · 승인과 같은 객체</text>
+<text x="1152" y="2445" font-size="22" font-weight="700" fill="#172b4d" text-anchor="start">MessageLogger</text>
+<text x="1152" y="2475" font-size="22" font-weight="700" fill="#172b4d" text-anchor="start">CardCompanyClient</text>
+<text x="1152" y="2513" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">0420 SEND · 0430 RECV 로그</text>
+<text x="1152" y="2542" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">로그 txn_id는 원거래(결제·취소) 번호</text>
+<path d="M 450.00,2454.00 L 590.00,2454.00" fill="none" stroke="#2563b0" stroke-width="2.4"/>
+<path d="M 590.00,2454.00 L 579.25,2459.33 L 579.25,2448.67 Z" fill="#2563b0" stroke="none" stroke-width="0"/>
+<rect x="457" y="2415" width="126" height="27.65" rx="3" fill="#ffffff"/>
+<text x="520.0" y="2435" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">최대 4번</text>
+<path d="M 590.00,2533.00 L 450.00,2533.00" fill="none" stroke="#7851a9" stroke-width="2.4" stroke-dasharray="7 6"/>
+<path d="M 450.00,2533.00 L 460.75,2527.67 L 460.75,2538.33 Z" fill="#7851a9" stroke="none" stroke-width="0"/>
+<rect x="457" y="2545" width="126" height="27.65" rx="3" fill="#ffffff"/>
+<text x="520.0" y="2565" font-size="17" font-weight="400" fill="#7851a9" text-anchor="middle">Voided/Failed</text>
+<path d="M 1000.00,2454.00 L 1130.00,2454.00" fill="none" stroke="#2563b0" stroke-width="2.4"/>
+<path d="M 1130.00,2454.00 L 1119.25,2459.33 L 1119.25,2448.67 Z" fill="#2563b0" stroke="none" stroke-width="0"/>
+<rect x="1007" y="2415" width="116" height="27.65" rx="3" fill="#ffffff"/>
+<text x="1065.0" y="2435" font-size="17" font-weight="400" fill="#52647c" text-anchor="middle">send(0420)</text>
+<path d="M 1130.00,2533.00 L 1000.00,2533.00" fill="none" stroke="#7851a9" stroke-width="2.4" stroke-dasharray="7 6"/>
+<path d="M 1000.00,2533.00 L 1010.75,2527.67 L 1010.75,2538.33 Z" fill="#7851a9" stroke="none" stroke-width="0"/>
+<rect x="1007" y="2545" width="116" height="27.65" rx="3" fill="#ffffff"/>
+<text x="1065.0" y="2565" font-size="17" font-weight="400" fill="#7851a9" text-anchor="middle">Outcome</text>
+<text x="60" y="2616" font-size="19" font-weight="400" fill="#52647c" text-anchor="start">Voided → 승인은 결제를, 취소는 취소 행을 NET_CANCELLED(P002)로   /   4번 모두 Failed → UNKNOWN(P003) 그대로 두고 오류 로그</text>
+<path d="M 60.00,2681.00 L 1540.00,2681.00" fill="none" stroke="#cfdae6" stroke-width="2"/>
+<text x="60" y="2724" font-size="20" font-weight="700" fill="#172b4d" text-anchor="start">읽는 법</text>
+<text x="192" y="2724" font-size="20" font-weight="400" fill="#52647c" text-anchor="start">파란 화살표: 처리·전송   /   보라 점선: 반환·응답   /   청록 화살표: DB 저장·조회</text>
+<text x="60" y="2769" font-size="21" font-weight="700" fill="#172b4d" text-anchor="start">핵심: Interceptor가 가맹점을 정하고, Controller는 HTTP 요청·응답만 다룹니다.</text>
+<text x="60" y="2805" font-size="20" font-weight="400" fill="#172b4d" text-anchor="start">결제·취소 상태는 두 Service가, 전문 해석·로그 호출은 세 Gateway가, 재시도는 NetCanceller가, 실제 송수신은 Client가 맡습니다.</text>
+<rect x="60" y="2833" width="1480" height="52" rx="8" fill="#fff6e8"/>
+<text x="80" y="2865" font-size="20" font-weight="400" fill="#a95d12" text-anchor="start">범위 밖 (완성선 이후): 부분 취소 · 상시 연결 전문 통신. 지금은 전액 취소만 받고, 전문마다 새로 연결합니다.</text>
 </g></svg>
