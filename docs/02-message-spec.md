@@ -147,7 +147,7 @@ PG는 승인·취소 응답(0110, 0410)을 받아도 아래를 모두 만족할 
 
 ### 골든 샘플: 0100 승인 요청
 
-코덱 테스트의 기준값. 양쪽(PG, 시뮬레이터)이 이 샘플로 각자 테스트한다.
+코덱 테스트의 기준값. 양쪽(PG, 시뮬레이터)이 이 샘플로 각자 테스트한다. PG는 이 바이트를 만들어 내는지([CardMessageLayoutsTest](../online-api/src/test/java/io/github/kkw855/settlement/online/card/CardMessageLayoutsTest.java)), 시뮬레이터는 이 바이트를 읽어 승인하는지([GoldenSampleTest](../simulator/src/test/java/io/github/kkw855/settlement/simulator/GoldenSampleTest.java)) 본다.
 
 | 필드 | 값 | 바이트 |
 |---|---|---|
@@ -183,7 +183,7 @@ PG는 승인·취소 응답(0110, 0410)을 받아도 아래를 모두 만족할 
 
 - 카드번호가 Luhn 검증에 실패하면 `1003`.
 - 매입 파일 생성 시 옵션 `--inject-foreign=N`이면 우리에게 없는 거래 N건을 추가한다 → `CAPTURE_ONLY`.
-- `119`는 망취소 재시도를 끝까지 도는 경로라 오래 걸린다. 최악은 27초이고, 로컬에서는 연결이 바로 되므로 22초쯤이다 ([06-local-run.md](06-local-run.md) 4장). 테스트에서는 타임아웃과 대기 시간을 설정으로 줄인다.
+- `119`는 망취소 재시도를 끝까지 도는 경로라 오래 걸린다. 최악은 27초이고, 로컬에서는 연결이 바로 되므로 22초쯤이다 ([06-local-run.md](06-local-run.md) 4장). 테스트에서는 타임아웃과 대기 시간을 설정으로 줄인다. [SimulatorE2ETest](../online-api/src/test/java/io/github/kkw855/settlement/online/SimulatorE2ETest.java)는 응답 대기 1초, 시뮬레이터 지연 2초, 재시도 대기 0초로 같은 경로를 5초에 돈다.
 
 **카드사 처리 규칙 (취소·망취소)**
 

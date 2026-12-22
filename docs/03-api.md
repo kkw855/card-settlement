@@ -144,7 +144,7 @@ INSERT payment (status = REQUESTED, merchant_id, idempotency_key, ...) → 커�
 
 ## 8. 입력 검증 범위
 
-- 카드번호는 형식(숫자 16자리)만 본다. **Luhn 검증은 카드사(시뮬레이터)가 한다** (`1003`). 그래야 시뮬레이터의 Luhn 경로를 E2E 테스트로 확인할 수 있다. 실무 PG는 카드사 호출을 아끼려고 Luhn을 미리 검사하기도 한다.
+- 카드번호는 형식(숫자 16자리)만 본다. **Luhn 검증은 카드사(시뮬레이터)가 한다** (`1003`). 그래야 시뮬레이터의 Luhn 경로를 E2E 테스트([SimulatorE2ETest](../online-api/src/test/java/io/github/kkw855/settlement/online/SimulatorE2ETest.java) E3)로 확인할 수 있다. 실무 PG는 카드사 호출을 아끼려고 Luhn을 미리 검사하기도 한다.
 - 유효기간도 형식만 본다. 만료 판단은 카드사 몫이다 (`1002`).
 - 할부는 `0`(일시불) 또는 `2`~`36`개월이다. 국내 신용카드 할부는 보통 5만 원 이상 결제에만 허용되므로, 5만 원 미만 할부는 422 `INSTALLMENT_NOT_ALLOWED`다.
 - 금액 상한은 전문 거래금액 필드(12자리)의 한도인 999,999,999,999원이다.

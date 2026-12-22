@@ -22,9 +22,11 @@ simulator    가상 카드사: 전문 서버 + 매입 파일 생성기         (
 ```
 
 - `simulator`는 `codec`만 의존한다. **전문 레이아웃은 PG와 시뮬레이터가 각자 정의**하고, 양쪽 모두 [02-message-spec.md](../02-message-spec.md)의 골든 샘플로 테스트한다.
+- `online-api`의 테스트만 `simulator`에 의존한다 (`testImplementation`, 2026-12-22 추가). E2E 테스트([SimulatorE2ETest](../../online-api/src/test/java/io/github/kkw855/settlement/online/SimulatorE2ETest.java))가 시뮬레이터를 같은 JVM 안에 띄우기 위해서다. 시뮬레이터는 띄우고 끄는 `Simulator` 하나만 public으로 열고 전문 정의는 package-private으로 둔다. 그래서 PG 코드는 시뮬레이터의 전문 정의를 가져다 쓸 수 없다.
 - `online-api`와 `batch`는 같은 DB를 쓰지만 별도 프로세스로 실행한다.
 
 ## 결과
 
 - 실제 금융권 구조(온라인/배치/대외계)와 비슷해서 면접에서 구조를 설명하기 쉽다.
 - 모듈 경계를 잘못 잡으면 `core`가 비대해진다. `core`에는 두 앱이 실제로 함께 쓰는 것만 둔다.
+- 전문 정의를 따로 두면 각 쪽의 단위 테스트는 자기 정의로 쓰고 자기 정의로 읽는다. 그래서 두 정의가 서로 어긋나도 통과한다. 어긋남은 골든 샘플 테스트와 E2E 테스트만 잡는다 ([06-local-run.md](../06-local-run.md) 5장).

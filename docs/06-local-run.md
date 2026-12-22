@@ -120,7 +120,7 @@ P2026121000000000006 0410     RECV      0000
 
 ### 망취소가 끝까지 실패하는 경우 (끝자리 119)
 
-스크립트에는 넣지 않았다. 22초가 걸리고, 재시도 횟수와 대기 시간은 단위 테스트([NetCancellerTest](../online-api/src/test/java/io/github/kkw855/settlement/online/card/NetCancellerTest.java) R3, [ApprovalServiceTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/ApprovalServiceTest.java) V14)가 이미 확인한다. 직접 보려면 3장대로 띄운 상태에서 프로젝트 루트에서 실행한다.
+스크립트에는 넣지 않았다. 22초가 걸리고, 재시도 횟수와 대기 시간은 단위 테스트([NetCancellerTest](../online-api/src/test/java/io/github/kkw855/settlement/online/card/NetCancellerTest.java) R3, [ApprovalServiceTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/ApprovalServiceTest.java) V14)가, 실제 시뮬레이터와 주고받는 흐름은 [SimulatorE2ETest](../online-api/src/test/java/io/github/kkw855/settlement/online/SimulatorE2ETest.java) E5가 이미 확인한다 (응답 대기를 1초로 줄여 5초). 직접 보려면 3장대로 띄운 상태에서 프로젝트 루트에서 실행한다.
 
 ```bash
 time (curl -sS -X POST http://localhost:8080/v1/payments \
@@ -143,22 +143,29 @@ SELECT msg_type, direction, response_code, elapsed_ms FROM message_log
 SQL
 ```
 
-끝자리 109는 PG에서 5번과 같은 `NET_CANCELLED` / `P002`다 (3.0초). 시뮬레이터가 실제로는 취소하지 않은 것은 다음 날 대사에서 드러난다 (Phase 3).
+끝자리 109는 PG에서 5번과 같은 `NET_CANCELLED` / `P002`다 (3.0초). 시뮬레이터가 실제로는 취소하지 않은 것은 다음 날 대사에서 드러난다 (Phase 3). `./gradlew test`의 [SimulatorE2ETest](../online-api/src/test/java/io/github/kkw855/settlement/online/SimulatorE2ETest.java) E4가 009와 함께 확인한다.
 
-## 5. 통합 테스트와 무엇이 다른가
+## 5. 통합 테스트·E2E 테스트와 무엇이 다른가
 
-`./gradlew test`의 통합 테스트는 분기와 경계값을 하나씩 확인한다. 스모크 테스트는 실제로 실행하는 모습 그대로 기본 거래가 되는지 본다.
+`./gradlew test`에는 두 종류가 들어 있다. 통합 테스트는 분기와 경계값을 하나씩 확인한다. E2E 테스트([SimulatorE2ETest](../online-api/src/test/java/io/github/kkw855/settlement/online/SimulatorE2ETest.java))는 PG를 실제 시뮬레이터에 붙여 금액 끝자리 시나리오를 확인한다. 스모크 테스트는 실제로 실행하는 모습 그대로 기본 거래가 되는지 본다.
 
-| | 통합 테스트 | 스모크 테스트 |
-|---|---|---|
-| DB | Testcontainers가 띄운 Oracle | compose Oracle |
-| HTTP | MockMvc (서블릿 컨테이너 없이 호출) | 실제 Tomcat에 curl |
-| 카드사 | `CardCompanyClient`를 Mockito로 대신한다 | 시뮬레이터 프로세스와 실제 TCP |
-| 설정 | 테스트 전용 키, 망취소 대기 0초 (`IntegrationTest`) | `.env`, `local` 프로필, bootRun 설정 |
+| | 통합 테스트 | E2E 테스트 | 스모크 테스트 |
+|---|---|---|---|
+| DB | Testcontainers가 띄운 Oracle | Testcontainers가 띄운 Oracle | compose Oracle |
+| HTTP | MockMvc (서블릿 컨테이너 없이 호출) | MockMvc | 실제 Tomcat에 curl |
+| 카드사 | `CardCompanyClient`를 Mockito로 대신한다 | 같은 JVM에 띄운 시뮬레이터와 실제 TCP (포트는 OS가 고른다) | 시뮬레이터 프로세스와 실제 TCP |
+| 설정 | 테스트 전용 키, 망취소 대기 0초 (`IntegrationTest`) | 통합 테스트 설정 + 응답 대기 1초, 시뮬레이터 지연 2초 | `.env`, `local` 프로필, bootRun 설정 |
 
-PG([CardMessageLayouts](../online-api/src/main/java/io/github/kkw855/settlement/online/card/CardMessageLayouts.java))와 시뮬레이터([MessageLayouts](../simulator/src/main/java/io/github/kkw855/settlement/simulator/MessageLayouts.java))는 전문 정의를 따로 갖는다. 둘이 실제 소켓으로 0100·0110, 0400·0410, 0420·0430을 주고받는지는 지금은 스모크 테스트에서만 확인한다. 0400·0410은 10번이, 0420·0430은 5번(끝자리 009)이 지나간다.
+PG([CardMessageLayouts](../online-api/src/main/java/io/github/kkw855/settlement/online/card/CardMessageLayouts.java))와 시뮬레이터([MessageLayouts](../simulator/src/main/java/io/github/kkw855/settlement/simulator/MessageLayouts.java))는 전문 정의를 따로 갖는다 ([ADR-0002](adr/0002-modules-online-batch.md)). 각 쪽의 단위 테스트는 자기 정의로 쓰고 자기 정의로 읽으므로, 두 정의가 서로 어긋나도 통과한다. 어긋남은 아래 두 테스트가 잡는다.
 
-원전문구분코드가 `0400`인 0420(취소의 망취소)은 스모크 테스트로 만들 수 없다. 시뮬레이터에는 0110을 늦추는 끝자리 규칙(009·109·119)만 있고 0410을 늦추는 규칙은 없어서, 취소의 결과를 모르는 상황이 생기지 않는다. 그래서 이 조합은 양쪽 단위 테스트가 각자의 전문 정의로 확인할 뿐이다 ([CancelServiceTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/CancelServiceTest.java) U5, 시뮬레이터 [CancellationTest](../simulator/src/test/java/io/github/kkw855/settlement/simulator/CancellationTest.java) N7).
+- **골든 샘플 테스트**: 명세의 0100 샘플([02-message-spec.md](02-message-spec.md) 3장)로 PG는 쓰기를([CardMessageLayoutsTest](../online-api/src/test/java/io/github/kkw855/settlement/online/card/CardMessageLayoutsTest.java)), 시뮬레이터는 읽기를([GoldenSampleTest](../simulator/src/test/java/io/github/kkw855/settlement/simulator/GoldenSampleTest.java)) 확인한다. 샘플은 0100에만 있다.
+- **E2E 테스트**: 실제 소켓으로 0100·0110, 0400·0410, 0420·0430을 모두 주고받는다. 승인 시나리오(E1~E5)가 0100·0110과 0420·0430을, 취소(E6)가 0400·0410을 지나간다.
+
+필드 두 개의 자리를 맞바꾼 변이 4개(PG와 시뮬레이터에 2개씩)로 확인했다 (2026-12-21). 기존 테스트는 4개 모두 통과해서 하나도 잡지 못했다. 골든 샘플 테스트와 E2E 테스트는 4개를 모두 잡았다. PG의 0400·0420 변이는 샘플이 없어서 E2E 테스트만 잡았다.
+
+E2E 테스트가 스모크 테스트를 대신하지는 않는다. 같은 JVM 안에서 돌기 때문에 시뮬레이터의 시작 코드(`SimulatorApplication`), bootRun 설정, `.env`, 실제 Tomcat은 스모크 테스트에서만 지나간다. 스모크 테스트에서는 0400·0410은 10번이, 0420·0430은 5번(끝자리 009)이 지나간다.
+
+원전문구분코드가 `0400`인 0420(취소의 망취소)은 E2E 테스트로도 스모크 테스트로도 만들 수 없다. 시뮬레이터에는 0110을 늦추는 끝자리 규칙(009·109·119)만 있고 0410을 늦추는 규칙은 없어서, 취소의 결과를 모르는 상황이 생기지 않는다. 0420의 전문 정의는 원전문구분코드의 값만 다르므로, 정의의 어긋남은 E2E 테스트의 0420(원전문 `0100`)이 잡는다. 취소를 되돌리는 처리는 양쪽 단위 테스트가 각자 확인한다 ([CancelServiceTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/CancelServiceTest.java) U5, 시뮬레이터 [CancellationTest](../simulator/src/test/java/io/github/kkw855/settlement/simulator/CancellationTest.java) N7).
 
 ## 6. 문제 해결
 

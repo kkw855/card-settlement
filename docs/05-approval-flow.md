@@ -69,7 +69,7 @@
 6. Gateway가 0430을 `RECV`로 남긴 뒤 확인한다. 전문구분코드가 `0430`이고, 거래고유번호·원거래고유번호가 보낸 값과 같고, 응답코드가 `0000`이고, 처리구분이 `01`(취소함)이나 `02`(원거래 없음)이면 `Voided`다. 하나라도 어긋나면 `Failed`다 ([02-message-spec.md](02-message-spec.md) 1장의 응답 확인).
 7. `Voided`면 `NetCanceller`는 다시 보내지 않는다. 서비스가 `UNKNOWN → NET_CANCELLED`(`P002`)로 바꾸고(`WHERE status = 'UNKNOWN'`), 갱신한 결제를 다시 읽어 반환한다. 응답은 201이고, 가맹점에는 실패다.
 
-망취소가 실패하면 이렇게 된다. [NetCancellerTest](../online-api/src/test/java/io/github/kkw855/settlement/online/card/NetCancellerTest.java)와 [V14 테스트](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/ApprovalServiceTest.java)가 확인한다.
+망취소가 실패하면 이렇게 된다. [NetCancellerTest](../online-api/src/test/java/io/github/kkw855/settlement/online/card/NetCancellerTest.java)와 [V14 테스트](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/ApprovalServiceTest.java)가 확인한다. 실제 시뮬레이터와 주고받는 흐름은 [SimulatorE2ETest](../online-api/src/test/java/io/github/kkw855/settlement/online/SimulatorE2ETest.java) E5가 확인한다.
 
 - `Failed`면 1초, 2초, 4초를 기다렸다가 같은 0420을 다시 보낸다. 최초 1번과 재시도 3번, 최대 4번이다. 설정은 대기 시간의 목록이라 목록의 길이가 곧 재시도 횟수다.
 - 연결 실패(`NotSent`)도 다시 보낸다. 0100이 나가지 못했으면 카드사에 거래가 없으므로 `DECLINED`로 끝낸다. 0420이 나가지 못했을 때는 원거래의 결과가 여전히 확정되지 않았다.
@@ -86,6 +86,7 @@
 
 - 119는 0100 응답 대기 3초 + 0420 4번 × 응답 대기 3초 + 재시도 대기 (1 + 2 + 4)초 = 22초다. 응답 시간 상한 27초([03-api.md](03-api.md) 4장)는 여기에 연결 타임아웃 1초 × 5번을 더한 값이다. 로컬에서는 연결이 바로 되므로 그만큼 짧다.
 - 109는 PG만 보면 009와 구별되지 않는다. 다음 날 매입 파일과 대사할 때 `STATUS_MISMATCH`로 드러난다 ([02-message-spec.md](02-message-spec.md) 4장).
+- E2E 테스트([SimulatorE2ETest](../online-api/src/test/java/io/github/kkw855/settlement/online/SimulatorE2ETest.java))는 응답 대기를 1초, 시뮬레이터 지연을 2초, 재시도 대기를 0초로 줄여 같은 경로를 돈다. 009·109는 1초, 119는 0100 응답 대기 1초 + 0420 4번 × 1초 = 5초다 (2026-12-21 실측 1.0초, 5.1초).
 
 ## 정상 취소 순서
 
@@ -115,7 +116,7 @@
 4. `Voided`면 취소만 `UNKNOWN → NET_CANCELLED`(`P002`)로 바꾼다. 결제는 `APPROVED`라 가맹점은 다시 취소할 수 있다. 응답은 200이고 `cancel.status`가 `NET_CANCELLED`다.
 5. 4번 모두 `Failed`면 오류 로그를 남기고 취소를 `UNKNOWN`으로 둔다. `UNKNOWN`은 유니크 인덱스에 들어가므로 그 뒤의 취소 요청은 409 `CANCEL_PENDING`이다. 앞선 취소가 카드사에서 처리됐는지 모르기 때문이다. 운영자가 카드사와 확인한다 ([03-api.md](03-api.md) 5장).
 
-[CancelServiceTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/CancelServiceTest.java) U5·U6과 시뮬레이터의 [CancellationTest](../simulator/src/test/java/io/github/kkw855/settlement/simulator/CancellationTest.java) N7이 확인한다. 시뮬레이터에는 0410을 늦추는 규칙이 없어서 스모크 테스트로는 만들 수 없다 ([06-local-run.md](06-local-run.md) 5장).
+[CancelServiceTest](../online-api/src/test/java/io/github/kkw855/settlement/online/payment/CancelServiceTest.java) U5·U6과 시뮬레이터의 [CancellationTest](../simulator/src/test/java/io/github/kkw855/settlement/simulator/CancellationTest.java) N7이 확인한다. 시뮬레이터에는 0410을 늦추는 규칙이 없어서 E2E 테스트나 스모크 테스트로는 만들 수 없다 ([06-local-run.md](06-local-run.md) 5장).
 
 ## 검사 순서: 저장하기 전에 거절한다
 
