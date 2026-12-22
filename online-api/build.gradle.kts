@@ -22,6 +22,7 @@ dependencies {
   testImplementation(libs.spring.boot.testcontainers)
   testImplementation(libs.testcontainers.junit.jupiter)
   testImplementation(libs.testcontainers.oracle.free)
+  testImplementation(project(":simulator")) // SimulatorE2ETest가 실제 시뮬레이터를 같은 JVM에 띄운다
 }
 
 // 루트에서 실행해야 application.yaml의 optional:file:.env[.properties]가 루트의 .env를 찾는다

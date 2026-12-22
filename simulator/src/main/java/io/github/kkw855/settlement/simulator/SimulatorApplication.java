@@ -1,8 +1,6 @@
 package io.github.kkw855.settlement.simulator;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.ZoneId;
 
 /** 실행 {@code ./gradlew :simulator:run}. 포트는 ISO 8583(카드 전문 표준)의 번호를 빌렸다. */
 public final class SimulatorApplication {
@@ -14,19 +12,16 @@ public final class SimulatorApplication {
 
   public static void main(String[] args) throws Exception {
     int port = args.length > 0 ? Integer.parseInt(args[0]) : DEFAULT_PORT;
-    Clock clock = Clock.system(ZoneId.of("Asia/Seoul"));
-    CardCompany cardCompany = new CardCompany(new ApprovalLedger(), clock, RESPONSE_DELAY);
 
     @SuppressWarnings("resource")
-    SimulatorServer server = new SimulatorServer(port, cardCompany);
+    Simulator simulator = Simulator.start(port, RESPONSE_DELAY);
     Runtime.getRuntime().addShutdownHook(new Thread(() -> {
       try {
-        server.close();
+        simulator.close();
       } catch (Exception ignored) {
         // 종료 중이다
       }
     }));
-    server.start();
     Thread.currentThread().join(); // Ctrl+C로 끝날 때까지 기다린다
   }
 }

@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 결과 분류(받음 / 보내지 않음 / 미확정)를 확인한다.
  *
  * <p>시뮬레이터 대신 테스트 안의 가짜 카드사를 쓴다. "응답하지 않고 끊기", "깨진 응답"처럼
- * 시뮬레이터가 만들지 않는 상황까지 정확히 만들 수 있다. 시뮬레이터와의 연동은 2-9에서 확인한다.
+ * 시뮬레이터가 만들지 않는 상황까지 정확히 만들 수 있다. 실제 시뮬레이터와의 연동은 SimulatorE2ETest가 확인한다.
  */
 class CardCompanyClientTest {
 
