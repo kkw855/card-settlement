@@ -126,7 +126,7 @@ P2026121000000000006 0410     RECV      0000
 time (curl -sS -X POST http://localhost:8080/v1/payments \
   -H "X-Api-Key: $(sed -n 's/^LOCAL_MERCHANT_API_KEY=//p' .env)" \
   -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
-  -d '{"cardNumber":"4111111111111111","cardExpiry":"2812","installmentMonths":0,"amount":10119}' | jq -c '{txnId, status, result}')
+  -d '{"cardNumber":"4111111111111111","cardExpiry":"4912","installmentMonths":0,"amount":10119}' | jq -c '{txnId, status, result}')
 ```
 
 - 22초쯤 뒤 `UNKNOWN` / `P003`이 나온다 (2026-11-24 확인). 0100 응답 대기 3초 + 0420 4번 × 응답 대기 3초 + 재시도 대기 (1 + 2 + 4)초 = 22초다.

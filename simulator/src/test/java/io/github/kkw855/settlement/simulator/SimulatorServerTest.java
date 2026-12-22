@@ -15,6 +15,8 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,6 +26,8 @@ import java.util.stream.IntStream;
 /** 실제 TCP 소켓으로 주고받는다. 지연 시간은 테스트가 빨리 끝나도록 짧게 준다. */
 class SimulatorServerTest {
 
+  // 요청의 유효기간(2812)이 지나도 깨지지 않게 시계를 고정한다. 응답 지연은 Thread.sleep이라 이 시계와 상관없다
+  private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-08T01:30:00Z"), ZoneId.of("Asia/Seoul"));
   private static final Duration DELAY = Duration.ofMillis(500);
 
   private final ApprovalLedger ledger = new ApprovalLedger();
@@ -31,7 +35,7 @@ class SimulatorServerTest {
 
   @BeforeEach
   void start() throws IOException {
-    server = new SimulatorServer(0, new CardCompany(ledger, Clock.systemDefaultZone(), DELAY));
+    server = new SimulatorServer(0, new CardCompany(ledger, CLOCK, DELAY));
     server.start();
   }
 

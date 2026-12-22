@@ -55,16 +55,16 @@ paths:
             examples:
               lumpSum:
                 summary: 일시불 10,000원 → 승인
-                value: { cardNumber: "4111111111111111", cardExpiry: "2812", installmentMonths: 0, amount: 10000 }
+                value: { cardNumber: "4111111111111111", cardExpiry: "4912", installmentMonths: 0, amount: 10000 }
               installment:
                 summary: 3개월 할부 150,000원 → 승인
-                value: { cardNumber: "4111111111111111", cardExpiry: "2812", installmentMonths: 3, amount: 150000 }
+                value: { cardNumber: "4111111111111111", cardExpiry: "4912", installmentMonths: 3, amount: 150000 }
               limitExceeded:
                 summary: 끝자리 001 → 한도 초과 거절
-                value: { cardNumber: "4111111111111111", cardExpiry: "2812", installmentMonths: 0, amount: 10001 }
+                value: { cardNumber: "4111111111111111", cardExpiry: "4912", installmentMonths: 0, amount: 10001 }
               timeout:
                 summary: 끝자리 009 → 응답 지연 → 망취소
-                value: { cardNumber: "4111111111111111", cardExpiry: "2812", installmentMonths: 0, amount: 10009 }
+                value: { cardNumber: "4111111111111111", cardExpiry: "4912", installmentMonths: 0, amount: 10009 }
       responses:
         "201":
           description: 결제가 만들어졌다. **성공 여부는 `status`로 판단한다.**
@@ -346,7 +346,7 @@ components:
           pattern: "^\\d{2}(0[1-9]|1[0-2])$"
           writeOnly: true
           description: 유효기간 `yyMM`. 저장하지 않는다. 만료 여부는 카드사가 판단한다 (`1002`).
-          example: "2812"
+          example: "4912"
         installmentMonths:
           type: integer
           minimum: 0

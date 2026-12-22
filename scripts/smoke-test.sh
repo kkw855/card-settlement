@@ -15,6 +15,7 @@ API_KEY=${LOCAL_MERCHANT_API_KEY:-$(sed -n 's/^LOCAL_MERCHANT_API_KEY=//p' .env)
 [[ -n $API_KEY ]] || { echo ".env에 LOCAL_MERCHANT_API_KEY가 없다"; exit 1; }
 
 BASE_URL=${BASE_URL:-http://localhost:8080}
+CARD_EXPIRY=4912   # 시뮬레이터는 실제 시계로 유효기간을 본다. 해가 바뀌어도 깨지지 않게 먼 미래로 둔다
 RUN=$(uuidgen)   # 멱등 키는 DB에 영구 보관되므로 실행마다 새로 만든다
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -24,7 +25,7 @@ FAILED=0
 approve() {
   STATUS=$(curl -sS -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}' -X POST "$BASE_URL/v1/payments" \
   -H "X-Api-Key: ${4:-$API_KEY}" -H "Idempotency-Key: $1" -H 'Content-Type: application/json' \
-  -d "{\"cardNumber\":\"4111111111111111\",\"cardExpiry\":\"2812\",\"installmentMonths\":$3,\"amount\":$2}")
+  -d "{\"cardNumber\":\"4111111111111111\",\"cardExpiry\":\"$CARD_EXPIRY\",\"installmentMonths\":$3,\"amount\":$2}")
 }
 # get <txnId> -> $STATUS, $TMP/body
 get() {
